@@ -214,8 +214,7 @@ struct CADSettingsPage: View {
     var body: some View {
         SettingsPageScaffold(page: .cad) {
             SettingsGroup(title: "Trigger Keys", footer: "Hold a key and roll the ball to pan, zoom or rotate the view in 3D apps.") {
-                ForEach(Array(ThreeDAction.allCases.enumerated()), id: \.element) { index, action in
-                    if index > 0 { SettingsDivider() }
+                DividedRows(items: ThreeDAction.allCases) { action in
                     KeyRow(
                         title: action.displayName,
                         target: .threeDTrigger(action),
@@ -273,8 +272,7 @@ struct CADSettingsPage: View {
             .padding(.horizontal, 14)
             .frame(height: 42)
             SettingsDivider()
-            ForEach(Array(ThreeDAction.allCases.enumerated()), id: \.element) { index, action in
-                if index > 0 { SettingsDivider() }
+            DividedRows(items: ThreeDAction.allCases) { action in
                 outputRow(action, profile: profile(for: bundleID))
             }
             if let reversesShiftScroll = reversesShiftScrollBinding(for: bundleID) {
@@ -286,8 +284,7 @@ struct CADSettingsPage: View {
                 )
             }
         }
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+        .settingsPlate()
     }
 
     private func outputRow(_ action: ThreeDAction, profile: Binding<ThreeDProfile>) -> some View {
@@ -486,8 +483,7 @@ struct MouseLayerSettingsPage: View {
                 }
 
                 SettingsGroup(title: "Click Keys") {
-                    ForEach(Array(AutoMouseButton.allCases.enumerated()), id: \.element) { index, button in
-                        if index > 0 { SettingsDivider() }
+                    DividedRows(items: AutoMouseButton.allCases) { button in
                         KeyRow(
                             title: button.displayName,
                             target: .autoMouseButton(button),
@@ -500,8 +496,7 @@ struct MouseLayerSettingsPage: View {
                     title: "Hold Keys",
                     footer: "For keys that send a modifier when held, such as home row mods: holding sends that modifier, which then holds the button down to drag."
                 ) {
-                    ForEach(Array(AutoMouseButton.allCases.enumerated()), id: \.element) { index, button in
-                        if index > 0 { SettingsDivider() }
+                    DividedRows(items: AutoMouseButton.allCases) { button in
                         let holdKeys = settings.autoMouseHoldKeys[button] ?? []
                         KeyRow(
                             title: button.displayName,

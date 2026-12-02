@@ -61,8 +61,7 @@ struct SettingsGroup<Content: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 content
             }
-            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .settingsPlate()
             if let footer {
                 Text(footer)
                     .font(.system(size: 11))
@@ -70,6 +69,28 @@ struct SettingsGroup<Content: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
             }
+        }
+    }
+}
+
+extension View {
+    /// The rounded plate a group of rows sits on.
+    func settingsPlate() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return background(Color.white.opacity(0.05), in: shape)
+            .overlay(shape.strokeBorder(Palette.hairline, lineWidth: 1))
+    }
+}
+
+/// One row per item, with a divider between rows.
+struct DividedRows<Item: Hashable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder var row: (Item) -> Row
+
+    var body: some View {
+        ForEach(Array(items.enumerated()), id: \.element) { index, item in
+            if index > 0 { SettingsDivider() }
+            row(item)
         }
     }
 }

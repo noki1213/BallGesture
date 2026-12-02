@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import SwiftUI
 
@@ -169,7 +170,7 @@ final class MenuPanelController {
         removeMonitors()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.panel.isKeyWindow else { return event }
-            if event.keyCode == 53 { // Esc
+            if event.keyCode == kVK_Escape {
                 self.hide()
                 return nil
             }

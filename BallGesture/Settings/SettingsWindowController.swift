@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import SwiftUI
 
@@ -154,18 +155,18 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             guard let self, let window = self.window, window.isKeyWindow else { return event }
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             if self.model.dropdown != nil {
-                if event.keyCode == 53 { // Esc
+                if event.keyCode == kVK_Escape {
                     self.model.dropdown = nil
                     return nil
                 }
                 return event
             }
             guard modifiers.isEmpty, AppSettings.shared.captureTarget == nil else { return event }
-            switch event.keyCode {
-            case 126: // Up arrow
+            switch Int(event.keyCode) {
+            case kVK_UpArrow:
                 self.model.move(by: -1)
                 return nil
-            case 125: // Down arrow
+            case kVK_DownArrow:
                 self.model.move(by: 1)
                 return nil
             default:
