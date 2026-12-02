@@ -241,7 +241,6 @@ struct KeyRecorderButton: View {
 /// A key recorder row, with the reason under it when the pressed key was refused.
 struct KeyRow: View {
     let title: String
-    var subtitle: String?
     let target: KeyCaptureTarget
     let keyName: String
     var onClear: (() -> Void)?
@@ -251,7 +250,7 @@ struct KeyRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SettingsRow(title: title, subtitle: subtitle) {
+            SettingsRow(title: title) {
                 HStack(spacing: 8) {
                     if let onClear, settings.captureTarget != target {
                         Image(systemName: "xmark.circle.fill")
@@ -303,7 +302,6 @@ struct DropdownButton: View {
     let options: [DropdownOption]
     var selectedID: String?
     var width: CGFloat = 190
-    var icon: NSImage?
     let onSelect: (String) -> Void
 
     @EnvironmentObject private var model: SettingsModel
@@ -313,11 +311,6 @@ struct DropdownButton: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         HStack(spacing: 6) {
-            if let icon {
-                Image(nsImage: icon)
-                    .resizable()
-                    .frame(width: 16, height: 16)
-            }
             Text(title)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Palette.brightWhite)

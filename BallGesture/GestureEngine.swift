@@ -289,8 +289,6 @@ final class GestureEngine: ObservableObject {
             .store(in: &cancellables)
     }
 
-    var isRunning: Bool { eventTap != nil }
-
     /// Attempts to create the event tap. If it fails (almost always because
     /// the Accessibility permission has not been granted yet, or was granted
     /// to a previous build of the app bundle before a reinstall replaced it),
@@ -432,11 +430,7 @@ final class GestureEngine: ObservableObject {
         cursorPinTimer = nil
     }
 
-    fileprivate func handle(
-        proxy: CGEventTapProxy,
-        type: CGEventType,
-        event: CGEvent
-    ) -> Unmanaged<CGEvent>? {
+    fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             Self.logger.notice(
                 "Event tap was disabled (timeout or user input); re-enabling. layerPresses=\(self.layerPresses.count, privacy: .public)"
@@ -1755,6 +1749,6 @@ nonisolated private func eventTapCallback(
     guard let refcon else { return Unmanaged.passRetained(event) }
     let engine = Unmanaged<GestureEngine>.fromOpaque(refcon).takeUnretainedValue()
     return MainActor.assumeIsolated {
-        engine.handle(proxy: proxy, type: type, event: event)
+        engine.handle(type: type, event: event)
     }
 }

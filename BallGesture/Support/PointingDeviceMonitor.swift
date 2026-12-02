@@ -79,8 +79,6 @@ final class PointingDeviceMonitor {
             .sorted { $0.product.localizedStandardCompare($1.product) == .orderedAscending }
     }
 
-    var isRunning: Bool { manager != nil }
-
     /// Starts reporting the movement of `device`. Returns false if the
     /// device cannot be opened, almost always because Input Monitoring
     /// permission has not been granted.
