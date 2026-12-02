@@ -416,8 +416,7 @@ private struct AddAppButton: View {
             .sorted { ($0 as NSString).lastPathComponent.localizedStandardCompare(($1 as NSString).lastPathComponent) == .orderedAscending }
             .compactMap { path -> (id: String, title: String, icon: NSImage)? in
                 guard let id = Bundle(path: path)?.bundleIdentifier else { return nil }
-                let name = (path as NSString).lastPathComponent.replacingOccurrences(of: ".app", with: "")
-                return entry(id, name, NSWorkspace.shared.icon(forFile: path))
+                return entry(id, AppInfo.name(atPath: path), NSWorkspace.shared.icon(forFile: path))
             }
         return running + installed
     }
@@ -426,7 +425,17 @@ private struct AddAppButton: View {
 enum AppInfo {
     static func name(for bundleID: String) -> String {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return bundleID }
-        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        return withoutAppSuffix(FileManager.default.displayName(atPath: url.path))
+    }
+
+    /// The bundle's file name without ".app".
+    static func name(atPath path: String) -> String {
+        withoutAppSuffix((path as NSString).lastPathComponent)
+    }
+
+    /// Only a trailing ".app" goes; one inside the name is part of it.
+    private static func withoutAppSuffix(_ name: String) -> String {
+        name.hasSuffix(".app") ? String(name.dropLast(4)) : name
     }
 
     static func icon(for bundleID: String) -> NSImage {

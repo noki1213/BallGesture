@@ -112,9 +112,19 @@ struct GlassSlider: View {
         let clamped = Double(min(max(fraction, 0), 1))
         var newValue = range.lowerBound + clamped * (range.upperBound - range.lowerBound)
         if let step {
-            newValue = (newValue / step).rounded() * step
+            newValue = Self.snap(newValue, to: step)
             newValue = min(max(newValue, range.lowerBound), range.upperBound)
         }
         if newValue != value { value = newValue }
+    }
+
+    /// The multiple of `step` nearest `value`. For a step such as 0.1 the
+    /// count of steps is divided by 10 rather than multiplied by 0.1, which
+    /// would give 0.30000000000000004 for 0.3 and end up in the settings file.
+    private static func snap(_ value: Double, to step: Double) -> Double {
+        let count = (value / step).rounded()
+        let stepsPerUnit = (1 / step).rounded()
+        let isUnitFraction = step < 1 && abs(stepsPerUnit * step - 1) < 1e-9
+        return isUnitFraction ? count / stepsPerUnit : count * step
     }
 }
