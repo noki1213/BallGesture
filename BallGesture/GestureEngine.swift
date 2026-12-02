@@ -942,9 +942,12 @@ final class GestureEngine: ObservableObject {
             usedFallback = true
         }
 
-        let message = "delta: raw=(\(rawDX),\(rawDY)) current=\(current) last=" +
-            "\(String(describing: lastDeltaTrackingPosition)) fallback=\(usedFallback) effective=(\(dx),\(dy))"
-        Self.logger.debug("\(message, privacy: .public)")
+        // Interpolated by the logger itself, so nothing is formatted unless
+        // debug logging is on: this runs on every pointer move in a mode.
+        let last = lastDeltaTrackingPosition
+        Self.logger.debug(
+            "delta: raw=(\(rawDX, privacy: .public),\(rawDY, privacy: .public)) current=\(String(describing: current), privacy: .public) last=\(String(describing: last), privacy: .public) fallback=\(usedFallback, privacy: .public) effective=(\(dx, privacy: .public),\(dy, privacy: .public))"
+        )
 
         lastDeltaTrackingPosition = current
         return (dx, dy)
@@ -1077,9 +1080,10 @@ final class GestureEngine: ObservableObject {
         momentumStartTime = CFAbsoluteTimeGetCurrent()
 
         let speed = hypot(velocityX, velocityY)
-        let startMessage = "Momentum scrolling STARTED initialVelocity=(\(velocityX),\(velocityY))px/s " +
-            "speed=\(speed)px/s strength=\(settings.momentumStrength)"
-        Self.logger.notice("\(startMessage, privacy: .public)")
+        let strength = settings.momentumStrength
+        Self.logger.notice(
+            "Momentum scrolling STARTED initialVelocity=(\(velocityX, privacy: .public),\(velocityY, privacy: .public))px/s speed=\(speed, privacy: .public)px/s strength=\(strength, privacy: .public)"
+        )
 
         let timer = Timer(timeInterval: Self.momentumTickInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.momentumTick() }
