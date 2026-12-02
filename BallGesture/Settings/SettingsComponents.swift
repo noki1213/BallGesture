@@ -149,7 +149,7 @@ struct SliderRow: View {
         .padding(.vertical, 10)
     }
 
-    static func multiplier(_ value: Double) -> String {
+    nonisolated static func multiplier(_ value: Double) -> String {
         String(format: "%.1f×", value)
     }
 }

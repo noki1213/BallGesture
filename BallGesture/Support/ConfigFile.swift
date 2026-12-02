@@ -150,7 +150,8 @@ final class ConfigFile {
     func startWatching(onChange: @escaping @MainActor () -> Void) {
         watchTimer?.invalidate()
         watchTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in
+            // The timer is scheduled on the main run loop.
+            MainActor.assumeIsolated {
                 guard let self else { return }
                 let now = self.currentStamp()
                 guard now != self.stamp else { return }

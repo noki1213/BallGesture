@@ -101,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Self.logger.notice("Ignoring unknown URL \(url.absoluteString, privacy: .public).")
                 continue
             }
-            let page = url.pathComponents.dropFirst().first.flatMap(SettingsPage.init(urlName:))
+            let page = url.pathComponents.dropFirst().first.flatMap { SettingsPage(urlName: $0) }
             Task { @MainActor in
                 self.menuPanel.hide()
                 SettingsWindowController.shared.show(page: page)
