@@ -43,9 +43,6 @@ final class GestureEngine: ObservableObject {
     private var runLoopSource: CFRunLoopSource?
     private var retryTimer: Timer?
 
-    private var scrollActive = false
-    private var zoomActive = false
-    private var gestureActive = false
     private var gestureAccumulatedX = 0.0
     private var gestureAccumulatedY = 0.0
     private var hasTriggeredGesture = false
@@ -91,11 +88,18 @@ final class GestureEngine: ObservableObject {
     /// system is under heavy load, and events in that window bypass it) can
     /// be ended instead of turning ordinary pointer movement into scrolling.
     private var verifiableTriggerKeyCodes: Set<Int64> = []
-    /// The key that started each active mode. A mode ends on the release of
-    /// this key even if the assignment changed while it was held.
+    /// The key that started each active mode; nil while the mode is off. A
+    /// mode ends on the release of this key even if the assignment changed
+    /// while it was held.
     private var scrollKeyCode: Int64?
     private var zoomKeyCode: Int64?
     private var gestureKeyCode: Int64?
+    private var scrollActive: Bool { scrollKeyCode != nil }
+    private var zoomActive: Bool { zoomKeyCode != nil }
+    private var gestureActive: Bool { gestureKeyCode != nil }
+    private var isAnyModeActive: Bool {
+        scrollActive || zoomActive || gestureActive || threeDSession != nil
+    }
     private var keyUpWatchdogTimer: Timer?
 
     /// One hold of a 3D trigger key. The binding is resolved from the
@@ -595,7 +599,6 @@ final class GestureEngine: ObservableObject {
                     stopMomentum(reason: "new Scroll Mode started")
                 }
                 cancelFlickDetection()
-                scrollActive = true
                 scrollKeyCode = keyCode
                 isFirstScrollEventOfDrag = true
                 resetScrollVelocityTracking()
@@ -603,14 +606,12 @@ final class GestureEngine: ObservableObject {
                 recordTriggerVerifiability(keyCode)
                 Self.logger.notice("Scroll Mode STARTED (keyCode=\(keyCode, privacy: .public)).")
             case .zoom where !zoomActive:
-                zoomActive = true
                 zoomKeyCode = keyCode
                 disassociateCursor()
                 recordTriggerVerifiability(keyCode)
                 postZoomEvent(phase: .began, magnification: 0)
                 Self.logger.notice("Zoom Mode STARTED (keyCode=\(keyCode, privacy: .public)).")
             case .gesture where !gestureActive:
-                gestureActive = true
                 gestureKeyCode = keyCode
                 gestureAccumulatedX = 0.0
                 gestureAccumulatedY = 0.0
@@ -640,28 +641,26 @@ final class GestureEngine: ObservableObject {
 
     /// Whether `keyCode` started a mode that is still active.
     private func isHoldingModeKey(_ keyCode: Int64) -> Bool {
-        (scrollActive && scrollKeyCode == keyCode)
-            || (zoomActive && zoomKeyCode == keyCode)
-            || (gestureActive && gestureKeyCode == keyCode)
+        scrollKeyCode == keyCode || zoomKeyCode == keyCode || gestureKeyCode == keyCode
             || threeDSession?.keyCode == keyCode
     }
 
     /// Ends every active mode started by `keyCode`; true if there was one.
     private func endModesHeldBy(_ keyCode: Int64) -> Bool {
         var ended = false
-        if scrollActive, scrollKeyCode == keyCode {
+        if scrollKeyCode == keyCode {
             endScrollMode(reason: "keyUp")
             ended = true
         }
-        if zoomActive, zoomKeyCode == keyCode {
+        if zoomKeyCode == keyCode {
             endZoomMode(reason: "keyUp")
             ended = true
         }
-        if gestureActive, gestureKeyCode == keyCode {
+        if gestureKeyCode == keyCode {
             endGestureMode(reason: "keyUp")
             ended = true
         }
-        if let session = threeDSession, session.keyCode == keyCode {
+        if threeDSession?.keyCode == keyCode {
             endThreeDMode(reason: "keyUp")
             ended = true
         }
@@ -678,7 +677,6 @@ final class GestureEngine: ObservableObject {
     }
 
     private func endScrollMode(reason: String) {
-        scrollActive = false
         if let scrollKeyCode { verifiableTriggerKeyCodes.remove(scrollKeyCode) }
         scrollKeyCode = nil
         reassociateCursorUnlessPinned()
@@ -697,7 +695,6 @@ final class GestureEngine: ObservableObject {
 
     private func endZoomMode(reason: String) {
         postZoomEvent(phase: .ended, magnification: 0)
-        zoomActive = false
         if let zoomKeyCode { verifiableTriggerKeyCodes.remove(zoomKeyCode) }
         zoomKeyCode = nil
         reassociateCursorUnlessPinned()
@@ -705,7 +702,6 @@ final class GestureEngine: ObservableObject {
     }
 
     private func endGestureMode(reason: String) {
-        gestureActive = false
         if let gestureKeyCode { verifiableTriggerKeyCodes.remove(gestureKeyCode) }
         gestureKeyCode = nil
         reassociateCursorUnlessPinned()
@@ -752,15 +748,15 @@ final class GestureEngine: ObservableObject {
         func lost(_ keyCode: Int64) -> String? {
             lostKeyUpReason(keyCode, verifiable: verifiableTriggerKeyCodes.contains(keyCode), eventsWereMissed: eventsWereMissed)
         }
-        if scrollActive, let code = scrollKeyCode, let reason = lost(code) {
+        if let code = scrollKeyCode, let reason = lost(code) {
             cancelFlickDetection()
             resetScrollVelocityTracking()
             endScrollMode(reason: reason)
         }
-        if zoomActive, let code = zoomKeyCode, let reason = lost(code) {
+        if let code = zoomKeyCode, let reason = lost(code) {
             endZoomMode(reason: reason)
         }
-        if gestureActive, let code = gestureKeyCode, let reason = lost(code) {
+        if let code = gestureKeyCode, let reason = lost(code) {
             endGestureMode(reason: reason)
         }
         if let session = threeDSession, let reason = lost(session.keyCode) {
@@ -798,8 +794,7 @@ final class GestureEngine: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.endModesWhoseKeyUpWasLost()
-                if !(self.scrollActive || self.zoomActive || self.gestureActive || self.threeDSession != nil
-                    || !self.layerPresses.isEmpty || self.lockedCursorPosition != nil) {
+                if !(self.isAnyModeActive || !self.layerPresses.isEmpty || self.lockedCursorPosition != nil) {
                     timer.invalidate()
                     self.keyUpWatchdogTimer = nil
                 }
@@ -817,7 +812,7 @@ final class GestureEngine: ObservableObject {
                 dy: Int(event.getIntegerValueField(.mouseEventDeltaY))
             )
         }
-        if scrollActive || zoomActive || gestureActive || threeDSession != nil || !layerPresses.isEmpty {
+        if isAnyModeActive || !layerPresses.isEmpty {
             endModesWhoseKeyUpWasLost()
         }
         if let session = threeDSession {
