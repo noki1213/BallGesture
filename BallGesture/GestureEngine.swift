@@ -115,6 +115,8 @@ final class GestureEngine: ObservableObject {
         /// this follows it; for the others the pointer stays pinned.
         var position: CGPoint
         var isDrag: Bool { GestureEngine.dragButton(for: binding.output) != nil }
+        /// The sign Reverse gives the movement.
+        var direction: Double { binding.reversed ? -1 : 1 }
         var isFirstScrollEvent = true
         /// Fractional wheel notches not yet posted.
         var wheelRemainder = 0.0
@@ -907,7 +909,7 @@ final class GestureEngine: ObservableObject {
         flickDetectionTimer = nil
         guard !momentumActive else { return }
 
-        let speed = (scrollVelocityX * scrollVelocityX + scrollVelocityY * scrollVelocityY).squareRoot()
+        let speed = hypot(scrollVelocityX, scrollVelocityY)
         guard settings.momentumScrollingEnabled, speed >= Self.momentumStartThreshold else {
             resetScrollVelocityTracking()
             return
@@ -1074,7 +1076,7 @@ final class GestureEngine: ObservableObject {
         isFirstMomentumTick = true
         momentumStartTime = CFAbsoluteTimeGetCurrent()
 
-        let speed = (velocityX * velocityX + velocityY * velocityY).squareRoot()
+        let speed = hypot(velocityX, velocityY)
         let startMessage = "Momentum scrolling STARTED initialVelocity=(\(velocityX),\(velocityY))px/s " +
             "speed=\(speed)px/s strength=\(settings.momentumStrength)"
         Self.logger.notice("\(startMessage, privacy: .public)")
@@ -1093,7 +1095,7 @@ final class GestureEngine: ObservableObject {
         momentumVelocityX *= decay
         momentumVelocityY *= decay
 
-        let speed = (momentumVelocityX * momentumVelocityX + momentumVelocityY * momentumVelocityY).squareRoot()
+        let speed = hypot(momentumVelocityX, momentumVelocityY)
         guard speed >= Self.momentumStopThreshold else {
             stopMomentum(reason: "decayed below threshold")
             return
@@ -1226,7 +1228,7 @@ final class GestureEngine: ObservableObject {
     private func moveThreeD(dx rawDX: Double, dy rawDY: Double) {
         guard var session = threeDSession else { return }
         let output = session.binding.output
-        let scale = settings.threeDSensitivity * (session.binding.reversed ? -1 : 1)
+        let scale = settings.threeDSensitivity * session.direction
         // Zoom is one-dimensional: only vertical movement counts.
         let dx = session.action == .zoom ? 0 : rawDX * scale
         let dy = rawDY * scale
@@ -1278,7 +1280,7 @@ final class GestureEngine: ObservableObject {
         let shift = Self.holdsShift(session.binding.output)
         let pointer = event.location
         let moved = CGPoint(x: pointer.x - session.position.x, y: pointer.y - session.position.y)
-        let scale = settings.threeDSensitivity * (session.binding.reversed ? -1 : 1)
+        let scale = settings.threeDSensitivity * session.direction
         var delta = CGPoint(x: moved.x * scale, y: moved.y * scale)
         if session.action == .zoom {
             delta.x = 0
@@ -1297,13 +1299,7 @@ final class GestureEngine: ObservableObject {
         session.position = next
         threeDSession = session
 
-        let type: CGEventType
-        switch button {
-        case .left: type = .leftMouseDragged
-        case .right: type = .rightMouseDragged
-        default: type = .otherMouseDragged
-        }
-        event.type = type
+        event.type = Self.draggedEventType(for: button)
         event.location = next
         event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(button.rawValue))
         event.setIntegerValueField(.mouseEventClickState, value: 1)
@@ -1337,6 +1333,14 @@ final class GestureEngine: ObservableObject {
         event.flags = Self.currentFlags(addingShift: shift).subtracting(layerModifierFlags)
         event.setIntegerValueField(.mouseEventClickState, value: clickCount)
         event.post(tap: tap)
+    }
+
+    private static func draggedEventType(for button: CGMouseButton) -> CGEventType {
+        switch button {
+        case .left: return .leftMouseDragged
+        case .right: return .rightMouseDragged
+        default: return .otherMouseDragged
+        }
     }
 
     /// Left and right layer presses go in at HID level so the system's button
@@ -1492,26 +1496,25 @@ final class GestureEngine: ObservableObject {
     /// Retries every 2 seconds while the device cannot be opened, so the
     /// layer starts working as soon as Input Monitoring is granted.
     private func startPointingMonitor(_ device: PointingDeviceID) {
-        if pointingMonitor.start(device: device) {
-            pointingMonitorNeedsAccess = false
-            Self.logger.notice("Watching \(device.product, privacy: .public) for the auto mouse layer.")
-            return
-        }
-        pointingMonitorNeedsAccess = !PointingDeviceMonitor.hasInputMonitoringAccess
-        guard pointingMonitorRetryTimer == nil else { return }
+        guard !tryStartPointingMonitor(device), pointingMonitorRetryTimer == nil else { return }
         pointingMonitorRetryTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.pointingMonitor.start(device: device) {
-                    timer.invalidate()
-                    self.pointingMonitorRetryTimer = nil
-                    self.pointingMonitorNeedsAccess = false
-                    Self.logger.notice("Watching \(device.product, privacy: .public) for the auto mouse layer.")
-                } else {
-                    self.pointingMonitorNeedsAccess = !PointingDeviceMonitor.hasInputMonitoringAccess
-                }
+                guard let self, self.tryStartPointingMonitor(device) else { return }
+                timer.invalidate()
+                self.pointingMonitorRetryTimer = nil
             }
         }
+    }
+
+    /// One attempt to open the device; false if it could not be opened.
+    private func tryStartPointingMonitor(_ device: PointingDeviceID) -> Bool {
+        guard pointingMonitor.start(device: device) else {
+            pointingMonitorNeedsAccess = !PointingDeviceMonitor.hasInputMonitoringAccess
+            return false
+        }
+        pointingMonitorNeedsAccess = false
+        Self.logger.notice("Watching \(device.product, privacy: .public) for the auto mouse layer.")
+        return true
     }
 
     private func noteAutoMouseMovement(dx: Int, dy: Int) {
@@ -1660,14 +1663,9 @@ final class GestureEngine: ObservableObject {
             layerPresses[keyCode]?.isDragging = true
         }
         layerPresses[keyCode]?.dragCount += 1
-        let type: CGEventType
-        switch press.button {
-        case .left: type = .leftMouseDragged
-        case .right: type = .rightMouseDragged
-        default: type = .otherMouseDragged
-        }
         guard let drag = CGEvent(
-            mouseEventSource: nil, mouseType: type, mouseCursorPosition: event.location, mouseButton: press.button
+            mouseEventSource: nil, mouseType: Self.draggedEventType(for: press.button),
+            mouseCursorPosition: event.location, mouseButton: press.button
         ) else {
             return Unmanaged.passRetained(event)
         }
@@ -1693,11 +1691,11 @@ final class GestureEngine: ObservableObject {
             if dx < 0 {
                 // Left: Browser Back (Cmd + [ )
                 Self.logger.notice("Gesture Triggered: Browser Back (Left)")
-                postKeyboardShortcut(keyCode: 33, flags: .maskCommand) // 33 is '['
+                postKeyboardShortcut(keyCode: CGKeyCode(kVK_ANSI_LeftBracket), flags: .maskCommand)
             } else {
                 // Right: Browser Forward (Cmd + ] )
                 Self.logger.notice("Gesture Triggered: Browser Forward (Right)")
-                postKeyboardShortcut(keyCode: 30, flags: .maskCommand) // 30 is ']'
+                postKeyboardShortcut(keyCode: CGKeyCode(kVK_ANSI_RightBracket), flags: .maskCommand)
             }
         } else {
             // Vertical
@@ -1711,9 +1709,11 @@ final class GestureEngine: ObservableObject {
             } else {
                 // Down: Show Desktop (Cmd + Option + Control + D)
                 Self.logger.notice("Gesture Triggered: Show Desktop (Down)")
-                // F11 (103) is often blocked by macOS or Karabiner.
-                // We send a reliable complex shortcut (Cmd+Opt+Ctrl+D, keyCode: 2) instead.
-                postKeyboardShortcut(keyCode: 2, flags: [.maskCommand, .maskAlternate, .maskControl])
+                // F11 is often taken by macOS or a key remapper, so a
+                // combination the user assigns to Show Desktop is sent instead.
+                postKeyboardShortcut(
+                    keyCode: CGKeyCode(kVK_ANSI_D), flags: [.maskCommand, .maskAlternate, .maskControl]
+                )
             }
         }
     }
