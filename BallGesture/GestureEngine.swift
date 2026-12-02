@@ -543,23 +543,7 @@ final class GestureEngine: ObservableObject {
 
         // The key recorder in the settings window takes priority over normal handling.
         if settings.captureTarget != nil {
-            if type == .keyDown, keyCode == Int64(kVK_Escape) {
-                // Esc cancels recording rather than becoming the key.
-                settings.cancelCapture()
-                pendingCaptureSwallowKeyCode = keyCode
-                return nil
-            }
-            if type == .keyDown {
-                if settings.handleCapturedKeyCode(keyCode, modifiers: Self.heldModifiers(of: event)) {
-                    Self.logger.notice("Captured keyCode=\(keyCode, privacy: .public) for trigger key assignment.")
-                    pendingCaptureSwallowKeyCode = keyCode
-                    return nil
-                }
-            } else if type == .keyUp, pendingCaptureSwallowKeyCode == keyCode {
-                pendingCaptureSwallowKeyCode = nil
-                return nil
-            }
-            return Unmanaged.passRetained(event)
+            return routeKeyEventWhileCapturing(type: type, keyCode: keyCode, event: event)
         }
 
         if layerPresses[keyCode] != nil {
@@ -595,37 +579,7 @@ final class GestureEngine: ObservableObject {
 
         if type == .keyDown,
            let action = settings.triggerAction(forKeyCode: keyCode, modifiers: Self.heldModifiers(of: event)) {
-            switch action {
-            case .scroll where !scrollActive:
-                if momentumActive {
-                    stopMomentum(reason: "new Scroll Mode started")
-                }
-                cancelFlickDetection()
-                scrollKeyCode = keyCode
-                isFirstScrollEventOfDrag = true
-                resetScrollVelocityTracking()
-                disassociateCursor()
-                recordTriggerVerifiability(keyCode)
-                Self.logger.notice("Scroll Mode STARTED (keyCode=\(keyCode, privacy: .public)).")
-            case .zoom where !zoomActive:
-                zoomKeyCode = keyCode
-                disassociateCursor()
-                recordTriggerVerifiability(keyCode)
-                postZoomEvent(phase: .began, magnification: 0)
-                Self.logger.notice("Zoom Mode STARTED (keyCode=\(keyCode, privacy: .public)).")
-            case .gesture where !gestureActive:
-                gestureKeyCode = keyCode
-                gestureAccumulatedX = 0.0
-                gestureAccumulatedY = 0.0
-                hasTriggeredGesture = false
-                disassociateCursor()
-                recordTriggerVerifiability(keyCode)
-                Self.logger.notice("Gesture Mode STARTED (keyCode=\(keyCode, privacy: .public)).")
-            case .threeD(let threeDAction) where threeDSession?.action != threeDAction:
-                beginThreeDMode(threeDAction, keyCode: keyCode)
-            default:
-                break
-            }
+            beginMode(action, keyCode: keyCode)
             return nil
         }
 
@@ -639,6 +593,61 @@ final class GestureEngine: ObservableObject {
             )
         }
         return Unmanaged.passRetained(event)
+    }
+
+    private func routeKeyEventWhileCapturing(type: CGEventType, keyCode: Int64, event: CGEvent) -> Unmanaged<CGEvent>? {
+        if type == .keyDown, keyCode == Int64(kVK_Escape) {
+            // Esc cancels recording rather than becoming the key.
+            settings.cancelCapture()
+            pendingCaptureSwallowKeyCode = keyCode
+            return nil
+        }
+        if type == .keyDown {
+            if settings.handleCapturedKeyCode(keyCode, modifiers: Self.heldModifiers(of: event)) {
+                Self.logger.notice("Captured keyCode=\(keyCode, privacy: .public) for trigger key assignment.")
+                pendingCaptureSwallowKeyCode = keyCode
+                return nil
+            }
+        } else if type == .keyUp, pendingCaptureSwallowKeyCode == keyCode {
+            pendingCaptureSwallowKeyCode = nil
+            return nil
+        }
+        return Unmanaged.passRetained(event)
+    }
+
+    /// Starts the mode a trigger key asks for, unless it is already on.
+    private func beginMode(_ action: TriggerAction, keyCode: Int64) {
+        switch action {
+        case .scroll where !scrollActive:
+            if momentumActive {
+                stopMomentum(reason: "new Scroll Mode started")
+            }
+            cancelFlickDetection()
+            scrollKeyCode = keyCode
+            isFirstScrollEventOfDrag = true
+            resetScrollVelocityTracking()
+            disassociateCursor()
+            recordTriggerVerifiability(keyCode)
+            Self.logger.notice("Scroll Mode STARTED (keyCode=\(keyCode, privacy: .public)).")
+        case .zoom where !zoomActive:
+            zoomKeyCode = keyCode
+            disassociateCursor()
+            recordTriggerVerifiability(keyCode)
+            postZoomEvent(phase: .began, magnification: 0)
+            Self.logger.notice("Zoom Mode STARTED (keyCode=\(keyCode, privacy: .public)).")
+        case .gesture where !gestureActive:
+            gestureKeyCode = keyCode
+            gestureAccumulatedX = 0.0
+            gestureAccumulatedY = 0.0
+            hasTriggeredGesture = false
+            disassociateCursor()
+            recordTriggerVerifiability(keyCode)
+            Self.logger.notice("Gesture Mode STARTED (keyCode=\(keyCode, privacy: .public)).")
+        case .threeD(let threeDAction) where threeDSession?.action != threeDAction:
+            beginThreeDMode(threeDAction, keyCode: keyCode)
+        default:
+            break
+        }
     }
 
     /// Whether `keyCode` started a mode that is still active.
@@ -847,30 +856,11 @@ final class GestureEngine: ObservableObject {
             return nil
         }
         if gestureActive {
-            if !hasTriggeredGesture {
-                let delta = effectiveDelta(from: event)
-                gestureAccumulatedX += delta.dx
-                gestureAccumulatedY += delta.dy
-
-                // Fire only once one axis is clearly dominant (2x the other),
-                // not merely first past the threshold: a leftward trackball
-                // swipe naturally carries some diagonal drift, so deciding
-                // the direction at the instant either axis crosses the
-                // threshold resolves ~45° input to the wrong gesture (Back
-                // turning into Mission Control). Ambiguous diagonal input
-                // waits for more movement instead.
-                let threshold = settings.gestureDistance
-                let ax = abs(gestureAccumulatedX)
-                let ay = abs(gestureAccumulatedY)
-                let horizontalWins = ax > threshold && ax > 2 * ay
-                let verticalWins = ay > threshold && ay > 2 * ax
-                if horizontalWins || verticalWins {
-                    hasTriggeredGesture = true
-                    triggerGesture(dx: gestureAccumulatedX, dy: gestureAccumulatedY)
-                    pinCursorIfNeeded(source: "gestureTriggered")
-                }
-            } else {
+            if hasTriggeredGesture {
                 pinCursorIfNeeded(source: "mouseMoved")
+            } else {
+                let delta = effectiveDelta(from: event)
+                accumulateGestureMovement(dx: delta.dx, dy: delta.dy)
             }
             return nil
         }
@@ -878,6 +868,29 @@ final class GestureEngine: ObservableObject {
             return dragLayerButton(event: event)
         }
         return Unmanaged.passRetained(event)
+    }
+
+    /// Adds to the movement of the current Gesture Mode hold and fires its
+    /// gesture once one axis is clearly dominant (2x the other), not merely
+    /// first past the threshold: a leftward trackball swipe naturally
+    /// carries some diagonal drift, so deciding the direction at the instant
+    /// either axis crosses the threshold resolves ~45° input to the wrong
+    /// gesture (Back turning into Mission Control). Ambiguous diagonal
+    /// input waits for more movement instead.
+    private func accumulateGestureMovement(dx: Double, dy: Double) {
+        gestureAccumulatedX += dx
+        gestureAccumulatedY += dy
+
+        let threshold = settings.gestureDistance
+        let ax = abs(gestureAccumulatedX)
+        let ay = abs(gestureAccumulatedY)
+        let horizontalWins = ax > threshold && ax > 2 * ay
+        let verticalWins = ay > threshold && ay > 2 * ax
+        if horizontalWins || verticalWins {
+            hasTriggeredGesture = true
+            triggerGesture(dx: gestureAccumulatedX, dy: gestureAccumulatedY)
+            pinCursorIfNeeded(source: "gestureTriggered")
+        }
     }
 
     /// Resets the flick-idle timer: as long as mouseMoved events keep
