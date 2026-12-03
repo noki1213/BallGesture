@@ -496,6 +496,7 @@ final class GestureEngine: ObservableObject {
 
     /// Logs every left and right press and release, whether from the
     /// device or posted by this app, to trace clicks that turn into drags.
+    /// Debug level keeps clicks and their positions out of the stored log.
     private func logMouseButton(type: CGEventType, event: CGEvent) {
         let name: String
         switch type {
@@ -506,7 +507,7 @@ final class GestureEngine: ObservableObject {
         }
         let pid = event.getIntegerValueField(.eventSourceUnixProcessID)
         let posted = pid == Int64(ProcessInfo.processInfo.processIdentifier)
-        Self.logger.notice(
+        Self.logger.debug(
             "Mouse \(name, privacy: .public) posted=\(posted, privacy: .public) pid=\(pid, privacy: .public) count=\(event.getIntegerValueField(.mouseEventClickState), privacy: .public) at=(\(Int(event.location.x), privacy: .public),\(Int(event.location.y), privacy: .public))"
         )
     }
@@ -1615,7 +1616,7 @@ final class GestureEngine: ObservableObject {
         )
         startKeyUpWatchdog()
         postDragEvent(.down, button: button, at: position, clickCount: count, tap: Self.layerTap(for: button))
-        Self.logger.notice(
+        Self.logger.debug(
             "Layer press DOWN key=\(keyCode, privacy: .public) button=\(button.rawValue, privacy: .public) count=\(count, privacy: .public) hold=\(!modifierFlags.isEmpty, privacy: .public) at=(\(Int(position.x), privacy: .public),\(Int(position.y), privacy: .public)) msSinceMove=\(Int((now - self.lastPointerMoveTime) * 1000), privacy: .public)"
         )
     }
@@ -1643,7 +1644,7 @@ final class GestureEngine: ObservableObject {
         if autoMouseActive {
             scheduleAutoMouseExit()
         }
-        Self.logger.notice(
+        Self.logger.debug(
             "Layer press UP key=\(keyCode, privacy: .public) (\(reason, privacy: .public)) heldMs=\(Int((CFAbsoluteTimeGetCurrent() - press.pressedAt) * 1000), privacy: .public) drags=\(press.dragCount, privacy: .public) moved=(\(Int(position.x - press.position.x), privacy: .public),\(Int(position.y - press.position.y), privacy: .public))"
         )
     }
