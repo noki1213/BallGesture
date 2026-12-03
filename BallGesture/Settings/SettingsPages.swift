@@ -138,12 +138,12 @@ struct ScrollSettingsPage: View {
             SettingsGroup {
                 ToggleRow(title: "Natural Scrolling", subtitle: "Content follows the ball.", isOn: $settings.naturalScrollDirection)
                 SettingsDivider()
-                SliderRow(title: "Sensitivity", value: $settings.scrollSensitivity, range: 0.1...5.0, format: SliderRow.multiplier)
+                SliderRow(title: "Sensitivity", value: $settings.scrollSensitivity, range: 0.1...5.0, step: 0.1, format: SliderRow.multiplier)
             }
             SettingsGroup {
                 ToggleRow(title: "Momentum", subtitle: "Keeps scrolling after a flick.", isOn: $settings.momentumScrollingEnabled)
                 SettingsDivider()
-                SliderRow(title: "Momentum Strength", value: $settings.momentumStrength, range: 0...1) {
+                SliderRow(title: "Momentum Strength", value: $settings.momentumStrength, range: 0...1, step: 0.01) {
                     "\(Int(($0 * 100).rounded()))%"
                 }
                 .disabled(!settings.momentumScrollingEnabled)
@@ -176,7 +176,7 @@ struct ZoomSettingsPage: View {
                     }
                 }
                 SettingsDivider()
-                SliderRow(title: "Sensitivity", value: $settings.zoomSensitivity, range: 0.1...5.0, format: SliderRow.multiplier)
+                SliderRow(title: "Sensitivity", value: $settings.zoomSensitivity, range: 0.1...5.0, step: 0.1, format: SliderRow.multiplier)
             }
         }
     }
@@ -222,7 +222,7 @@ struct CADSettingsPage: View {
                     )
                 }
                 SettingsDivider()
-                SliderRow(title: "Sensitivity", value: $settings.threeDSensitivity, range: 0.1...5.0, format: SliderRow.multiplier)
+                SliderRow(title: "Sensitivity", value: $settings.threeDSensitivity, range: 0.1...5.0, step: 0.1, format: SliderRow.multiplier)
             }
 
             VStack(alignment: .leading, spacing: 8) {

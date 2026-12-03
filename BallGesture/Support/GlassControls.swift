@@ -100,11 +100,14 @@ struct GlassSlider: View {
         .accessibilityValue(String(format: "%.2f", value))
         .accessibilityAdjustableAction { direction in
             let amount = step ?? (range.upperBound - range.lowerBound) / 20
+            var newValue: Double
             switch direction {
-            case .increment: value = min(value + amount, range.upperBound)
-            case .decrement: value = max(value - amount, range.lowerBound)
-            @unknown default: break
+            case .increment: newValue = value + amount
+            case .decrement: newValue = value - amount
+            @unknown default: return
             }
+            if let step { newValue = Self.snap(newValue, to: step) }
+            value = min(max(newValue, range.lowerBound), range.upperBound)
         }
     }
 
