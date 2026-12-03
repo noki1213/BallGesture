@@ -235,6 +235,22 @@ final class GestureEngine: ObservableObject {
     private static let layerDragThreshold: CGFloat = 10
     /// Modifier swallowed by key capture whose release must be swallowed too.
     private var pendingCaptureSwallowModifier: Int64?
+    /// An ordinary hold key pressed while the layer is on, swallowed until
+    /// it is clear whether the key is held for the button or tapped to type.
+    private struct PendingHoldKey {
+        let button: CGMouseButton
+        /// The swallowed press, posted again if the key turns out to be typed.
+        let keyDown: CGEvent
+        let timer: Timer
+        /// Device movement since the press.
+        var movement = CGPoint.zero
+    }
+    private var pendingHoldKeys: [Int64: PendingHoldKey] = [:]
+    /// How long an ordinary hold key has to stay down to press its button.
+    /// A shorter tap types the key, as home row mods tell a tap from a hold.
+    private static let holdKeyTapTerm: TimeInterval = 0.2
+    /// Tags key events this app posts again, so the tap lets them through.
+    private static let repostedKeyMarker: Int64 = 0x42474B59
     /// Layer keys currently held, by keycode. A held key stays a mouse
     /// button until its keyUp, even if the layer times out meanwhile.
     private var layerPresses: [Int64: LayerPress] = [:]
@@ -513,6 +529,9 @@ final class GestureEngine: ObservableObject {
     }
 
     private func handleKeyEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        if event.getIntegerValueField(.eventSourceUserData) == Self.repostedKeyMarker {
+            return Unmanaged.passRetained(event)
+        }
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         let result = routeKeyEvent(type: type, event: event)
         if type == .keyDown {
@@ -553,6 +572,19 @@ final class GestureEngine: ObservableObject {
             }
             return nil
         }
+        if pendingHoldKeys[keyCode] != nil {
+            if type == .keyUp {
+                typePendingHoldKey(keyCode, keyUp: event)
+            }
+            return nil
+        }
+        if type == .keyDown, !pendingHoldKeys.isEmpty {
+            // Another key while a hold key waits means typing. The hold key
+            // goes first and this key follows it, so their order is kept.
+            typePendingHoldKeys()
+            event.copy()?.post(tap: .cghidEventTap)
+            return nil
+        }
 
         guard settings.isEnabled else {
             return Unmanaged.passRetained(event)
@@ -562,6 +594,11 @@ final class GestureEngine: ObservableObject {
             if !isRepeat {
                 pressLayerButton(Self.mouseButton(for: button), keyCode: keyCode)
             }
+            return nil
+        }
+        if autoMouseActive, type == .keyDown, !isRepeat,
+           let button = settings.autoMouseButton(forHoldKeyCode: keyCode),
+           holdPendingKey(keyCode, button: Self.mouseButton(for: button), keyDown: event) {
             return nil
         }
 
@@ -864,6 +901,9 @@ final class GestureEngine: ObservableObject {
                 accumulateGestureMovement(dx: delta.dx, dy: delta.dy)
             }
             return nil
+        }
+        if !pendingHoldKeys.isEmpty {
+            pressMovedHoldKeys(event: event)
         }
         if !layerPresses.isEmpty {
             return dragLayerButton(event: event)
@@ -1577,7 +1617,7 @@ final class GestureEngine: ObservableObject {
                 guard let self else { return }
                 self.autoMouseExitTimer = nil
                 // A held button keeps the layer on; its keyUp restarts the countdown.
-                if self.layerPresses.isEmpty {
+                if self.layerPresses.isEmpty, self.pendingHoldKeys.isEmpty {
                     self.exitAutoMouseLayer(reason: "pointer rested")
                 }
             }
@@ -1654,6 +1694,66 @@ final class GestureEngine: ObservableObject {
         let posts = pendingLayerReleases.sorted { $0.key < $1.key }.map(\.value)
         pendingLayerReleases = [:]
         posts.forEach { $0() }
+    }
+
+    /// Swallows an ordinary hold key's press until it is held for
+    /// `holdKeyTapTerm` or the ball moves, which press its button; released
+    /// sooner, or followed by another key, it types instead. False if the
+    /// press could not be kept to type later, so it types now.
+    private func holdPendingKey(_ keyCode: Int64, button: CGMouseButton, keyDown: CGEvent) -> Bool {
+        guard let copy = keyDown.copy() else { return false }
+        copy.setIntegerValueField(.eventSourceUserData, value: Self.repostedKeyMarker)
+        let timer = Timer(timeInterval: Self.holdKeyTapTerm, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.pressPendingHoldKey(keyCode)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        pendingHoldKeys[keyCode] = PendingHoldKey(button: button, keyDown: copy, timer: timer)
+        return true
+    }
+
+    private func pressPendingHoldKey(_ keyCode: Int64) {
+        guard let pending = pendingHoldKeys.removeValue(forKey: keyCode) else { return }
+        pending.timer.invalidate()
+        pressLayerButton(pending.button, keyCode: keyCode)
+    }
+
+    /// Presses the button of every waiting hold key the ball has moved past
+    /// `layerDragThreshold` since its press; that movement already counts as the drag.
+    private func pressMovedHoldKeys(event: CGEvent) {
+        let dx = CGFloat(event.getIntegerValueField(.mouseEventDeltaX))
+        let dy = CGFloat(event.getIntegerValueField(.mouseEventDeltaY))
+        for keyCode in Array(pendingHoldKeys.keys) {
+            pendingHoldKeys[keyCode]?.movement.x += dx
+            pendingHoldKeys[keyCode]?.movement.y += dy
+            guard let movement = pendingHoldKeys[keyCode]?.movement,
+                  hypot(movement.x, movement.y) >= Self.layerDragThreshold else { continue }
+            pressPendingHoldKey(keyCode)
+            layerPresses[keyCode]?.isDragging = true
+        }
+    }
+
+    /// Types a hold key released before its button was pressed.
+    private func typePendingHoldKey(_ keyCode: Int64, keyUp: CGEvent) {
+        guard let pending = pendingHoldKeys.removeValue(forKey: keyCode) else { return }
+        pending.timer.invalidate()
+        pending.keyDown.post(tap: .cghidEventTap)
+        if let up = keyUp.copy() {
+            up.setIntegerValueField(.eventSourceUserData, value: Self.repostedKeyMarker)
+            up.post(tap: .cghidEventTap)
+        }
+    }
+
+    /// Types every waiting hold key now. Their releases are let through
+    /// when they come.
+    private func typePendingHoldKeys() {
+        for (keyCode, pending) in pendingHoldKeys {
+            pending.timer.invalidate()
+            pending.keyDown.post(tap: .cghidEventTap)
+            swallowedKeyDowns.remove(keyCode)
+        }
+        pendingHoldKeys = [:]
     }
 
     private func releaseLayerPresses() {

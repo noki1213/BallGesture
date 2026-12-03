@@ -127,6 +127,8 @@ Holding a key and moving the ball drags; pressing it twice quickly double-clicks
 
 Keyboards with home row mods send a modifier instead of the letter while J, K or L is held, so holding the letter alone cannot drag. Set **Hold Keys** to those modifiers (for example Right Control, Right Command and Right Option): while the layer is on, holding the key presses the button once the keyboard sends its modifier, and the modifier itself is kept off the click.
 
+**Hold Keys** also take ordinary keys. While the layer is on, such a key does not type as it goes down: held for 0.2 s, or with the ball moved, it presses the button until it is released; tapped quickly, or followed by another key, it types as usual.
+
 **Device** chooses whose movement turns the layer on. **Any Pointer** reacts to every mouse and trackpad. Choosing one device — your trackball, so the trackpad does not turn on the layer — needs Input Monitoring permission as well (System Settings → Privacy & Security → Input Monitoring), because only the HID layer knows which device moved.
 
 ## Settings
@@ -379,6 +381,8 @@ Shift を押しながらのトラックパッドの2本指スクロールで、�
 キーを押したままボールを動かすとドラッグ、すばやく2回押すとダブルクリックになり、一緒に押した修飾キーはクリックに付きます。ポインタが設定した時間（初期値 700 ms）止まっているか、ほかのキーを押すとすぐに切れるので、ボールを動かした直後に文字を打っても待たされません。打っている途中にボールに少し触れたくらいでは入りません。
 
 ホームロウモッドを使うキーボードは、J・K・L を長押しすると文字ではなく修飾キーを送るので、文字だけではドラッグできません。**Hold Keys** にその修飾キー（たとえば右 Control・右 Command・右 Option）を設定すると、レイヤー中に長押ししてキーボードが修飾キーを送ったところでボタンが押されます。修飾キーそのものはクリックに付きません。
+
+**Hold Keys** には普通のキーも設定できます。レイヤー中は、そのキーは押した時点では文字を打ちません。0.2 秒押し続けるかボールを動かすと、離すまでボタンを押します。すばやく叩いたときや、続けてほかのキーを押したときは、いつもどおり文字を打ちます。
 
 **Device** で、どの機器の動きでレイヤーに入るかを選びます。**Any Pointer** はすべてのマウスとトラックパッドに反応します。1台だけ（トラックパッドで入らないようにトラックボールだけ、など）を選ぶときは、どの機器が動いたかを HID から読むため、入力監視の権限も要ります（システム設定 → プライバシーとセキュリティ → 入力監視）。
 
