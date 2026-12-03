@@ -127,7 +127,7 @@ Holding a key and moving the ball drags; pressing it twice quickly double-clicks
 
 Keyboards with home row mods send a modifier instead of the letter while J, K or L is held, so holding the letter alone cannot drag. Set **Hold Keys** to those modifiers (for example Right Control, Right Command and Right Option): while the layer is on, holding the key presses the button once the keyboard sends its modifier, and the modifier itself is kept off the click.
 
-**Hold Keys** also take ordinary keys. While the layer is on, such a key does not type as it goes down: held for 0.2 s, or with the ball moved, it presses the button until it is released; tapped quickly, or followed by another key, it types as usual.
+**Hold Keys** also take ordinary keys. While the layer is on, such a key does not type as it goes down: moving the ball about 10 points while it is down presses the button until the key is released; released without moving the ball, however long it was held, or followed by another key, it types as usual.
 
 **Device** chooses whose movement turns the layer on. **Any Pointer** reacts to every mouse and trackpad. Choosing one device — your trackball, so the trackpad does not turn on the layer — needs Input Monitoring permission as well (System Settings → Privacy & Security → Input Monitoring), because only the HID layer knows which device moved.
 
@@ -382,7 +382,7 @@ Shift を押しながらのトラックパッドの2本指スクロールで、�
 
 ホームロウモッドを使うキーボードは、J・K・L を長押しすると文字ではなく修飾キーを送るので、文字だけではドラッグできません。**Hold Keys** にその修飾キー（たとえば右 Control・右 Command・右 Option）を設定すると、レイヤー中に長押ししてキーボードが修飾キーを送ったところでボタンが押されます。修飾キーそのものはクリックに付きません。
 
-**Hold Keys** には普通のキーも設定できます。レイヤー中は、そのキーは押した時点では文字を打ちません。0.2 秒押し続けるかボールを動かすと、離すまでボタンを押します。すばやく叩いたときや、続けてほかのキーを押したときは、いつもどおり文字を打ちます。
+**Hold Keys** には普通のキーも設定できます。レイヤー中は、そのキーは押した時点では文字を打ちません。押している間にボールを 10 ポイントほど動かすと、離すまでボタンを押します。ボールを動かさずに離したとき（長く押していても）や、続けてほかのキーを押したときは、いつもどおり文字を打ちます。
 
 **Device** で、どの機器の動きでレイヤーに入るかを選びます。**Any Pointer** はすべてのマウスとトラックパッドに反応します。1台だけ（トラックパッドで入らないようにトラックボールだけ、など）を選ぶときは、どの機器が動いたかを HID から読むため、入力監視の権限も要ります（システム設定 → プライバシーとセキュリティ → 入力監視）。
 

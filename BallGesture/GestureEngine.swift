@@ -241,14 +241,10 @@ final class GestureEngine: ObservableObject {
         let button: CGMouseButton
         /// The swallowed press, posted again if the key turns out to be typed.
         let keyDown: CGEvent
-        let timer: Timer
         /// Device movement since the press.
         var movement = CGPoint.zero
     }
     private var pendingHoldKeys: [Int64: PendingHoldKey] = [:]
-    /// How long an ordinary hold key has to stay down to press its button.
-    /// A shorter tap types the key, as home row mods tell a tap from a hold.
-    private static let holdKeyTapTerm: TimeInterval = 0.2
     /// Tags key events this app posts again, so the tap lets them through.
     private static let repostedKeyMarker: Int64 = 0x42474B59
     /// Layer keys currently held, by keycode. A held key stays a mouse
@@ -1696,26 +1692,19 @@ final class GestureEngine: ObservableObject {
         posts.forEach { $0() }
     }
 
-    /// Swallows an ordinary hold key's press until it is held for
-    /// `holdKeyTapTerm` or the ball moves, which press its button; released
-    /// sooner, or followed by another key, it types instead. False if the
-    /// press could not be kept to type later, so it types now.
+    /// Swallows an ordinary hold key's press until the ball moves while it
+    /// is down, which presses its button; released without movement, or
+    /// followed by another key, it types instead, however long it was held.
+    /// False if the press could not be kept to type later, so it types now.
     private func holdPendingKey(_ keyCode: Int64, button: CGMouseButton, keyDown: CGEvent) -> Bool {
         guard let copy = keyDown.copy() else { return false }
         copy.setIntegerValueField(.eventSourceUserData, value: Self.repostedKeyMarker)
-        let timer = Timer(timeInterval: Self.holdKeyTapTerm, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.pressPendingHoldKey(keyCode)
-            }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        pendingHoldKeys[keyCode] = PendingHoldKey(button: button, keyDown: copy, timer: timer)
+        pendingHoldKeys[keyCode] = PendingHoldKey(button: button, keyDown: copy)
         return true
     }
 
     private func pressPendingHoldKey(_ keyCode: Int64) {
         guard let pending = pendingHoldKeys.removeValue(forKey: keyCode) else { return }
-        pending.timer.invalidate()
         pressLayerButton(pending.button, keyCode: keyCode)
     }
 
@@ -1737,7 +1726,6 @@ final class GestureEngine: ObservableObject {
     /// Types a hold key released before its button was pressed.
     private func typePendingHoldKey(_ keyCode: Int64, keyUp: CGEvent) {
         guard let pending = pendingHoldKeys.removeValue(forKey: keyCode) else { return }
-        pending.timer.invalidate()
         pending.keyDown.post(tap: .cghidEventTap)
         if let up = keyUp.copy() {
             up.setIntegerValueField(.eventSourceUserData, value: Self.repostedKeyMarker)
@@ -1749,7 +1737,6 @@ final class GestureEngine: ObservableObject {
     /// when they come.
     private func typePendingHoldKeys() {
         for (keyCode, pending) in pendingHoldKeys {
-            pending.timer.invalidate()
             pending.keyDown.post(tap: .cghidEventTap)
             swallowedKeyDowns.remove(keyCode)
         }

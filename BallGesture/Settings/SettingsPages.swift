@@ -503,7 +503,7 @@ struct MouseLayerSettingsPage: View {
 
                 SettingsGroup(
                     title: "Hold Keys",
-                    footer: "Holding the key presses the button, for dragging. An ordinary key presses it after 0.2 s or once the ball moves, and types when tapped. For home row mods, set the modifier the key sends when held."
+                    footer: "Holding the key presses the button, for dragging. An ordinary key presses it once the ball moves while the key is down, and types if released without moving the ball. For home row mods, set the modifier the key sends when held."
                 ) {
                     DividedRows(items: AutoMouseButton.allCases) { button in
                         let holdKeys = settings.autoMouseHoldKeys[button] ?? []
