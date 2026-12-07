@@ -15,3 +15,4 @@ dist/
 # Local build and release scripts
 install.sh
 release.sh
+icon-mock/
