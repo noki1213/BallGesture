@@ -458,7 +458,7 @@ final class GestureEngine: ObservableObject {
             }
             // Key events in the disabled window bypassed the tap, so a keyUp may be gone.
             endModesWhoseKeyUpWasLost(eventsWereMissed: true)
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
 
         switch type {
@@ -470,7 +470,7 @@ final class GestureEngine: ObservableObject {
             return handleMouseMoved(event: event)
         case .leftMouseUp, .rightMouseUp:
             logMouseButton(type: type, event: event)
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         case .leftMouseDown, .rightMouseDown:
             logMouseButton(type: type, event: event)
             // A click during momentum scrolling should stop it, so an
@@ -481,12 +481,12 @@ final class GestureEngine: ObservableObject {
                 let typeName = type == .leftMouseDown ? "left" : "right"
                 stopMomentum(reason: "\(typeName) mouse click")
             }
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         case .scrollWheel:
             reverseShiftScrollIfNeeded(event: event)
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         default:
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
     }
 
@@ -526,7 +526,7 @@ final class GestureEngine: ObservableObject {
 
     private func handleKeyEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if event.getIntegerValueField(.eventSourceUserData) == Self.repostedKeyMarker {
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         let result = routeKeyEvent(type: type, event: event)
@@ -539,7 +539,7 @@ final class GestureEngine: ObservableObject {
             return result
         }
         if result == nil, swallowedKeyDowns.remove(keyCode) == nil {
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
         return result
     }
@@ -583,7 +583,7 @@ final class GestureEngine: ObservableObject {
         }
 
         guard settings.isEnabled else {
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
 
         if autoMouseActive, type == .keyDown, let button = settings.autoMouseButton(forKeyCode: keyCode) {
@@ -626,7 +626,7 @@ final class GestureEngine: ObservableObject {
                 "Layer key typed keyCode=\(keyCode, privacy: .public): layer off for \(Int((now - self.lastAutoMouseExit.time) * 1000), privacy: .public) ms (\(self.lastAutoMouseExit.reason, privacy: .public)) msSinceMove=\(Int((now - self.lastPointerMoveTime) * 1000), privacy: .public) entryMovement=\(self.autoMouseEntryMovement, privacy: .public)"
             )
         }
-        return Unmanaged.passRetained(event)
+        return Unmanaged.passUnretained(event)
     }
 
     private func routeKeyEventWhileCapturing(type: CGEventType, keyCode: Int64, event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -646,7 +646,7 @@ final class GestureEngine: ObservableObject {
             pendingCaptureSwallowKeyCode = nil
             return nil
         }
-        return Unmanaged.passRetained(event)
+        return Unmanaged.passUnretained(event)
     }
 
     /// Starts the mode a trigger key asks for, unless it is already on.
@@ -904,7 +904,7 @@ final class GestureEngine: ObservableObject {
         if !layerPresses.isEmpty {
             return dragLayerButton(event: event)
         }
-        return Unmanaged.passRetained(event)
+        return Unmanaged.passUnretained(event)
     }
 
     /// Adds to the movement of the current Gesture Mode hold and fires its
@@ -1329,7 +1329,7 @@ final class GestureEngine: ObservableObject {
     /// keep moving in the same direction.
     private func dragThreeD(event: CGEvent) -> Unmanaged<CGEvent>? {
         guard var session = threeDSession, let button = Self.dragButton(for: session.binding.output) else {
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
         let shift = Self.holdsShift(session.binding.output)
         let pointer = event.location
@@ -1360,7 +1360,7 @@ final class GestureEngine: ObservableObject {
         event.setIntegerValueField(.mouseEventDeltaX, value: Int64(delta.x.rounded()))
         event.setIntegerValueField(.mouseEventDeltaY, value: Int64(delta.y.rounded()))
         event.flags = Self.currentFlags(addingShift: shift)
-        return Unmanaged.passRetained(event)
+        return Unmanaged.passUnretained(event)
     }
 
     private enum DragStage { case down, up }
@@ -1464,11 +1464,11 @@ final class GestureEngine: ObservableObject {
     /// lets that hold press the button.
     private func handleFlagsChanged(event: CGEvent) -> Unmanaged<CGEvent>? {
         if event.getIntegerValueField(.eventSourceUserData) == Self.releasedModifierMarker {
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         guard let modifier = Self.modifierFlags(forKeyCode: keyCode) else {
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
         let isDown = event.flags.contains(modifier.device)
 
@@ -1493,7 +1493,7 @@ final class GestureEngine: ObservableObject {
             releaseHeldModifier(keyCode: keyCode, flags: modifier.all)
             return nil
         }
-        return Unmanaged.passRetained(event)
+        return Unmanaged.passUnretained(event)
     }
 
     /// Tags the modifier releases posted by `releaseHeldModifier` so the tap lets them through.
@@ -1772,7 +1772,7 @@ final class GestureEngine: ObservableObject {
             mouseEventSource: nil, mouseType: Self.draggedEventType(for: press.button),
             mouseCursorPosition: event.location, mouseButton: press.button
         ) else {
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
         drag.setIntegerValueField(.mouseEventClickState, value: press.clickCount)
         drag.setIntegerValueField(.mouseEventDeltaX, value: event.getIntegerValueField(.mouseEventDeltaX))
@@ -1840,13 +1840,16 @@ final class GestureEngine: ObservableObject {
 /// onto the main actor with `MainActor.assumeIsolated`, which is safe here
 /// because the tap's run loop source is only ever added to the main run loop,
 /// so this callback always executes on the main thread.
+///
+/// The caller owns the incoming event and releases it after the callback, so
+/// it is handed back unretained. Retaining it would leak one event per call.
 nonisolated private func eventTapCallback(
     proxy: CGEventTapProxy,
     type: CGEventType,
     event: CGEvent,
     refcon: UnsafeMutableRawPointer?
 ) -> Unmanaged<CGEvent>? {
-    guard let refcon else { return Unmanaged.passRetained(event) }
+    guard let refcon else { return Unmanaged.passUnretained(event) }
     let engine = Unmanaged<GestureEngine>.fromOpaque(refcon).takeUnretainedValue()
     return MainActor.assumeIsolated {
         engine.handle(type: type, event: event)
