@@ -22,18 +22,9 @@ BallGesture watches keyboard and mouse events through a `CGEventTap`, which macO
 
 1. Download the `.zip` from the [Releases](https://github.com/noki1213/BallGesture/releases) page.
 2. Unzip it and move `BallGesture.app` into your Applications folder.
-3. Open it. **macOS will refuse the first time** — see below.
+3. Open it. macOS asks once to confirm opening an app downloaded from the internet; click **Open**.
 
-BallGesture is not notarized by Apple, because notarization requires a paid Apple Developer Program membership that I do not have. macOS therefore treats it as coming from an unidentified developer and blocks the first launch. This is expected, and you have two ways past it:
-
-- Open System Settings → Privacy & Security, scroll to the bottom, and click **Open Anyway** next to the BallGesture message. Then open the app again.
-- Or clear the quarantine flag from the terminal, then open it normally:
-
-  ```sh
-  xattr -cr /Applications/BallGesture.app
-  ```
-
-Only the first launch is affected. If you would rather not rely on a binary from a stranger, build it yourself instead — that is what the next section is for.
+The app is signed with a Developer ID and notarized by Apple.
 
 ### Build from source
 
@@ -224,7 +215,6 @@ The source is here in full, so you can verify all of this rather than take my wo
 ## Known Limitations
 
 - **Only tested on macOS 26.** The app is built for macOS 13 and later and uses nothing newer, but I have no older machines to test on, so behaviour there is unverified.
-- **Not notarized.** See the installation section. Without a paid Apple Developer account the first launch has to be approved manually.
 - **Mac Mouse Fix.** I use BallGesture alongside Mac Mouse Fix and have not run into problems, but the two have not been tested together exhaustively. Both apps intercept and re-emit mouse events, so conflicts are possible in configurations I have not tried. If the pointer behaves oddly during a mode, quit Mac Mouse Fix to check whether it is involved.
 - **Zoom depends on the application.** No zoom method works everywhere. If one does nothing in a given app, try another.
 - **Secure input fields.** While macOS secure input is active — a password field, for example — event taps are suppressed system-wide and the trigger keys will not respond. This affects all event-tap-based tools, not just this one.
@@ -277,18 +267,9 @@ BallGesture は `CGEventTap` でキーボードとマウスのイベントを監
 
 1. [Releases](https://github.com/noki1213/BallGesture/releases) から `.zip` をダウンロードします。
 2. 展開して、`BallGesture.app` をアプリケーションフォルダに入れます。
-3. 開きます。**初回は macOS に拒否されます**（下記参照）。
+3. 開きます。インターネットからダウンロードしたアプリを開くかの確認が一度だけ出るので、**開く** をクリックします。
 
-BallGesture は Apple の公証（notarization）を受けていません。公証には有料の Apple Developer Program のメンバーシップが必要で、私が持っていないためです。そのため macOS は「開発元が未確認のアプリ」として初回起動をブロックします。これは想定どおりの動作で、通す方法が2つあります。
-
-- システム設定 → プライバシーとセキュリティ を開き、一番下までスクロールして、BallGesture についてのメッセージの横にある **このまま開く** をクリックします。そのあともう一度アプリを開いてください。
-- またはターミナルで隔離属性を外してから、普通に開きます。
-
-  ```sh
-  xattr -cr /Applications/BallGesture.app
-  ```
-
-影響があるのは初回だけです。知らない人が作ったバイナリを実行したくない場合は、次のセクションの方法で自分でビルドしてください。
+アプリは Developer ID で署名され、Apple の公証（notarization）を受けています。
 
 ### ソースからビルドする
 
@@ -444,7 +425,6 @@ open ballgesture://settings/cad
 ## 既知の制限
 
 - **動作確認は macOS 26 でのみ行っています。** macOS 13 以降向けにビルドしており、それより新しい機能は使っていませんが、古い環境が手元にないため実際の挙動は未検証です。
-- **公証を受けていません。** インストールの項を参照してください。有料の Apple Developer アカウントが無いため、初回起動を手動で許可する必要があります。
 - **Mac Mouse Fix との併用。** 私自身が併用していて問題が出たことはありませんが、網羅的に検証はしていません。どちらもマウスイベントを横取りして再送出するアプリなので、試していない設定では衝突が起きる可能性があります。モード中にポインタの挙動がおかしいときは、Mac Mouse Fix を終了させて切り分けてみてください。
 - **ズームはアプリに依存します。** どの方式でも全アプリで動くわけではありません。効かない場合は別の方式を試してください。
 - **セキュア入力中は反応しません。** パスワード欄などで macOS のセキュア入力が有効になっている間は、イベントタップがシステム全体で抑制されるためトリガーキーが効きません。これはイベントタップを使うツール全般に共通の挙動です。
